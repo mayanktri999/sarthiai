@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
+import '../services/patient_service.dart';
+import '../models/patient_models.dart';
 
 class AddMedicineScreen extends StatefulWidget {
   final String patientName;
   final String patientAge;
   final String patientRelation;
   final String patientCondition;
+  final String patientPhone;
+  final int? patientId; // Add this
 
   const AddMedicineScreen({
     super.key,
@@ -12,6 +16,8 @@ class AddMedicineScreen extends StatefulWidget {
     required this.patientAge,
     required this.patientRelation,
     required this.patientCondition,
+    required this.patientPhone,
+    this.patientId, // Add this
   });
 
   @override
@@ -22,7 +28,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
   final TextEditingController _medicineNameController = TextEditingController();
   final TextEditingController _dosageController = TextEditingController();
   final TextEditingController _instructionsController = TextEditingController();
-  List<String> _timeSlots = [];
+  List<TimeOfDay> _timeSlots = [];
   bool _aiCallReminder = false;
 
   @override
@@ -46,7 +52,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     ).then((time) {
       if (time != null) {
         setState(() {
-          _timeSlots.add(time.format(context));
+          _timeSlots.add(time);
         });
       }
     });
@@ -58,7 +64,9 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
     });
   }
 
-  void _handleSaveMedicine() {
+  bool _isSaving = false;
+
+  void _handleSaveMedicine() async {
     if (_medicineNameController.text.isEmpty ||
         _dosageController.text.isEmpty ||
         _timeSlots.isEmpty) {
@@ -71,17 +79,88 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
       return;
     }
 
-    // TODO: Save medicine to API
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Medicine saved successfully'),
-        backgroundColor: Colors.green,
-      ),
-    );
-
-    Future.delayed(const Duration(seconds: 1), () {
-      Navigator.of(context).pop();
+    setState(() {
+      _isSaving = true;
     });
+
+    try {
+      int currentPatientId = widget.patientId ?? 0;
+
+      // 1. Create Patient only if we don't have an existing ID
+      if (currentPatientId == 0) {
+        final newPatient = await PatientService.addPatient(Patient(
+          id: 0,
+          name: widget.patientName,
+          age: int.tryParse(widget.patientAge) ?? 0,
+          relationship: widget.patientRelation,
+          conditions: widget.patientCondition,
+          phoneNumber: widget.patientPhone,
+          medicines: [],
+        ));
+        currentPatientId = newPatient.id;
+      }
+
+      // 2. Create Medicine
+      final newMed = await PatientService.addMedicine(
+        currentPatientId,
+        Medicine(
+          id: 0,
+          medicineName: _medicineNameController.text,
+          dosage: _dosageController.text,
+          notes: _instructionsController.text,
+          schedules: [],
+        ),
+      );
+
+      // 3. Create Schedules
+      for (var timeObj in _timeSlots) {
+        // timeObj is TimeOfDay, e.g. 14:30
+        // We need "HH:mm:ss" for Django.
+        final formattedTime = '${timeObj.hour.toString().padLeft(2, '0')}:${timeObj.minute.toString().padLeft(2, '0')}:00';
+
+        // simple date string yyyy-MM-dd
+        final now = DateTime.now();
+        final startDate = '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+
+        await PatientService.addSchedule(
+          currentPatientId,
+          newMed.id,
+          Schedule(
+            id: 0,
+            time: formattedTime,
+            frequency: 'daily',
+            startDate: startDate,
+            isActive: true,
+          ),
+        );
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Medicine saved successfully'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.of(context).pop();
+        Navigator.of(context).pop(); // Also pop PatientDetailsScreen
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error saving: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
   }
 
   @override
@@ -232,7 +311,7 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                   children: _timeSlots.asMap().entries.map((e) {
                     return Chip(
                       label: Text(
-                        e.value,
+                        e.value.format(context),
                         style: const TextStyle(
                           fontFamily: 'Inter',
                           color: Color(0xFF1A73C7),
@@ -334,16 +413,22 @@ class _AddMedicineScreenState extends State<AddMedicineScreen> {
                       borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  onPressed: _handleSaveMedicine,
-                  child: const Text(
-                    'Save Medicine',
-                    style: TextStyle(
-                      fontFamily: 'Inter',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 16,
-                      color: Colors.white,
-                    ),
-                  ),
+                  onPressed: _isSaving ? null : _handleSaveMedicine,
+                  child: _isSaving
+                      ? const SizedBox(
+                          height: 20,
+                          width: 20,
+                          child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Save Medicine',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 16,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
             ],

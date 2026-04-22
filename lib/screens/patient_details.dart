@@ -67,6 +67,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
           patientAge: age,
           patientRelation: relation,
           patientCondition: condition,
+          patientPhone: phone,
         ),
       ),
     );

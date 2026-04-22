@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'patient_medication_view.dart';
+import '../services/patient_service.dart';
+import '../models/patient_models.dart';
 
 class MedicinesScreen extends StatefulWidget {
   const MedicinesScreen({super.key});
@@ -9,27 +11,33 @@ class MedicinesScreen extends StatefulWidget {
 }
 
 class _MedicinesScreenState extends State<MedicinesScreen> {
-  // Mock patient data - will be replaced with API data
-  final List<Map<String, dynamic>> _patients = [
-    {
-      'id': 1,
-      'name': 'Ramesh Ji',
-      'age': 68,
-      'color': const Color(0xFF1A73C7),
-    },
-    {
-      'id': 2,
-      'name': 'Geeta',
-      'age': 22,
-      'color': const Color(0xFF4CAF50),
-    },
-    {
-      'id': 3,
-      'name': 'Himanshu ji',
-      'age': 50,
-      'color': const Color(0xFFFFC107),
-    },
-  ];
+  List<Patient> _patients = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchPatients();
+  }
+
+  Future<void> _fetchPatients() async {
+    try {
+      final fetchedPatients = await PatientService.getPatients();
+      if (mounted) {
+        setState(() {
+          _patients = fetchedPatients;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error loading patients: $e')),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,60 +73,71 @@ class _MedicinesScreenState extends State<MedicinesScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            Expanded(
-              child: ListView.separated(
-                itemCount: _patients.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final patient = _patients[index];
-                  return GestureDetector(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => PatientMedicationView(
-                            patientId: patient['id'],
-                            patientName: patient['name'],
-                            patientAge: patient['age'],
-                          ),
+            _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : _patients.isEmpty
+                    ? const Center(child: Text('No patients found'))
+                    : Expanded(
+                        child: ListView.separated(
+                          itemCount: _patients.length,
+                          separatorBuilder: (_, __) => const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final patient = _patients[index];
+                            final colors = [
+                              const Color(0xFF1A73C7),
+                              const Color(0xFF4CAF50),
+                              const Color(0xFFFFC107)
+                            ];
+                            final color = colors[index % colors.length];
+                            
+                            return GestureDetector(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => PatientMedicationView(
+                                      patientId: patient.id,
+                                      patientName: patient.name,
+                                      patientAge: patient.age,
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: color,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      patient.name,
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 18,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Age: ${patient.age} years',
+                                      style: const TextStyle(
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.normal,
+                                        fontSize: 14,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: patient['color'],
-                        borderRadius: BorderRadius.circular(12),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            patient['name'],
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontWeight: FontWeight.w600,
-                              fontSize: 18,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Age: ${patient['age']} years',
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontWeight: FontWeight.normal,
-                              fontSize: 14,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
           ],
         ),
       ),

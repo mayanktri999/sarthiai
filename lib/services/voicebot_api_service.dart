@@ -1,98 +1,64 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'api_service.dart';
 
 class VoicebotApiService {
-  // TODO: Replace with your actual OpenAI API Key
-  static const String openAiApiKey = 'YOUR_OPENAI_API_KEY'; 
-
-  // Stream chat response from OpenAI SSE endpoint
+  // Send message to custom backend agent and return response as stream
   Stream<String> streamChat(String message, List<Map<String, dynamic>> history) async* {
-    final url = Uri.parse('https://api.openai.com/v1/chat/completions');
+    final url = Uri.parse('${ApiService.baseUrl}/users/agent/chat/');
     
-    // Map local history to OpenAI format.
-    // Assume history might have roles like 'human' or 'user', and 'assistant'
-    final List<Map<String, dynamic>> messages = [
-      {'role': 'system', 'content': 'You are a helpful and concise voice assistant.'},
-      ...history.map((msg) {
-        String role = msg['role']?.toString().toLowerCase().contains('user') == true ? 'user' : 'assistant';
-        return {
-          'role': role,
-          'content': msg['content'] ?? '',
-        };
-      }),
-      {'role': 'user', 'content': message},
-    ];
-
     final body = jsonEncode({
-      'model': 'gpt-3.5-turbo', // Or 'gpt-4o' if you have access
-      'messages': messages,
-      'stream': true, // Essential for streaming SSE response
+      'message': message,
     });
 
     try {
-      final request = http.Request('POST', url)
-        ..headers['Content-Type'] = 'application/json'
-        ..headers['Authorization'] = 'Bearer $openAiApiKey'
-        ..body = body;
+      final headers = await ApiService.getAuthHeaders();
+      final response = await http.post(
+        url,
+        headers: headers,
+        body: body,
+      );
 
-      final response = await http.Client().send(request);
+      bool isHtml = response.body.contains('<!DOCTYPE') || response.body.contains('<html');
 
-      if (response.statusCode == 200) {
-        final stream = response.stream.transform(utf8.decoder);
-
-        await for (final chunk in stream) {
-          // Parse SSE format: "data: {"choices": [{"delta": {"content": "..."}}]}\n\n"
-          final lines = chunk.split('\n');
-          for (final line in lines) {
-            if (line.startsWith('data: ')) {
-              final dataStr = line.substring(6).trim();
-              if (dataStr.isNotEmpty && dataStr != '[DONE]') {
-                try {
-                  final data = jsonDecode(dataStr);
-                  if (data['choices'] != null && data['choices'].isNotEmpty) {
-                    final delta = data['choices'][0]['delta'];
-                    if (delta['content'] != null) {
-                      yield delta['content'];
-                    }
-                  }
-                } catch (e) {
-                  print('Error decoding chunk: $e');
-                }
-              }
-            }
+      if (response.statusCode == 401 || isHtml) {
+        // Try refreshing token
+        final refreshResult = await ApiService.refreshAccessToken();
+        if (refreshResult['success'] == true) {
+          final newHeaders = await ApiService.getAuthHeaders();
+          final retryResponse = await http.post(
+            url,
+            headers: newHeaders,
+            body: body,
+          );
+          
+          if (retryResponse.body.contains('<!DOCTYPE') || retryResponse.body.contains('<html')) {
+            throw Exception('Session expired or API endpoint invalid.');
           }
+
+          if (retryResponse.statusCode == 200 || retryResponse.statusCode == 201) {
+            final data = jsonDecode(retryResponse.body);
+            yield data['reply']?.toString() ?? "Sorry, I couldn't process your request.";
+          } else {
+             throw Exception('Failed after retry. Status: ${retryResponse.statusCode}');
+          }
+        } else {
+          throw Exception('Session expired');
+        }
+      } else if (response.statusCode == 200 || response.statusCode == 201) {
+        final data = jsonDecode(response.body);
+        if (data != null && data['reply'] != null) {
+          // Yield the full string as a single chunk
+          yield data['reply'].toString();
+        } else {
+          yield "Sorry, I couldn't process your request.";
         }
       } else {
-        throw Exception('Failed to stream chat. Status code: ${response.statusCode}');
+        throw Exception('Failed to get chat response. Status code: ${response.statusCode}');
       }
     } catch (e) {
       throw Exception('Network error: $e');
-    }
-  }
-
-  // Get TTS audio stream using OpenAI TTS directly
-  Future<Stream<List<int>>> getTtsAudio(String text) async {
-    final url = Uri.parse('https://api.openai.com/v1/audio/speech');
-    final body = jsonEncode({
-      'model': 'tts-1',
-      'input': text,
-      'voice': 'alloy', // Options: alloy, echo, fable, onyx, nova, shimmer
-    });
-
-    final response = await http.post(
-      url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $openAiApiKey',
-      },
-      body: body,
-    );
-
-    if (response.statusCode == 200) {
-      return Stream.value(response.bodyBytes);
-    } else {
-      throw Exception('Failed to get TTS audio: ${response.statusCode}');
     }
   }
 }

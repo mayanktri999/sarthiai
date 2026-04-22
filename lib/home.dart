@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
 import '../services/api_service.dart';
+import '../services/patient_service.dart';
+import '../models/patient_models.dart';
 import '../screens/medicines.dart';
-import '../screens/alerts.dart';
+import '../screens/medicines.dart';
 import '../screens/profile.dart';
 import '../screens/patient_details.dart';
+import '../screens/patient_medication_view.dart';
 import '../screens/voicebot_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -26,42 +29,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late AnimationController _blinkController;
   late Animation<double> _blinkAnimation;
   
-  // Mock patient data - will be replaced with API data
-  List<Map<String, dynamic>> _patients = [
-    {
-      'name': 'Ramesh Ji',
-      'age': 68,
-      'medicine': 'Metformin 500mg',
-      'nextDose': '2:00 PM',
-      'status': 'Missed',
-      'statusColor': const Color(0xFFFFBDBD),
-      'statusTextColor': const Color(0xFFD32F2F),
-    },
-    {
-      'name': 'Geeta Devi',
-      'age': 22,
-      'medicine': 'Aspirin 75mg',
-      'nextDose': '3:30 PM',
-      'status': 'Pending',
-      'statusColor': const Color(0xFFFFF6B0),
-      'statusTextColor': const Color(0xFFF6B800),
-    },
-    {
-      'name': 'Suresh Kumar',
-      'age': 50,
-      'medicine': 'Atorvastatin 10mg',
-      'nextDose': '1:00 PM',
-      'status': 'Taken',
-      'statusColor': const Color(0xFFBDFCC9),
-      'statusTextColor': const Color(0xFF388E3C),
-    },
-  ];
+  // Dynamic patient data
+  List<Patient> _patients = [];
+  bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _setGreeting();
     _loadUserName();
+    _fetchPatients();
     _startAlertRotation();
     
     _bounceController = AnimationController(
@@ -109,17 +86,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   Future<void> _loadUserName() async {
     final name = await ApiService.getUserName();
     if (name != null && name.isNotEmpty) {
-      setState(() {
-        _userName = name;
-      });
+      if (mounted) {
+        setState(() {
+          _userName = name;
+        });
+      }
+    }
+  }
+
+  Future<void> _fetchPatients() async {
+    try {
+      final patients = await PatientService.getPatients();
+      if (mounted) {
+        setState(() {
+          _patients = patients;
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
   void _startAlertRotation() {
     _alertTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      setState(() {
-        _currentAlertIndex = (_currentAlertIndex + 1) % _patients.length;
-      });
+      if (_patients.isNotEmpty && mounted) {
+        setState(() {
+          _currentAlertIndex = (_currentAlertIndex + 1) % _patients.length;
+        });
+      }
     });
   }
 
@@ -128,7 +125,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     List<Widget> _screens = [
       _buildHomeScreen(),
       const MedicinesScreen(),
-      const AlertsScreen(),
       const VoicebotScreen(),
     ];
 
@@ -156,11 +152,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             label: 'Medicines',
           ),
           BottomNavigationBarItem(
-            icon: ImageIcon(AssetImage('assets/icons/⚠️.png')),
-            label: 'Alerts',
-          ),
-
-          BottomNavigationBarItem(
             icon: _buildAnimatedVoicebotIcon(),
             label: 'Voicebot',
           ),
@@ -170,7 +161,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   Widget _buildHomeScreen() {
-    final currentPatient = _patients[_currentAlertIndex];
+    Patient? currentPatient;
+    if (_patients.isNotEmpty) {
+      currentPatient = _patients[_currentAlertIndex];
+    }
     
     return SafeArea(
       child: Column(
@@ -203,32 +197,33 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF6E0),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.warning_amber_rounded,
-                              color: Color(0xFFF6B800), size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              '${currentPatient['status']} dose · ${currentPatient['name']}',
-                              style: const TextStyle(
-                                fontFamily: 'Inter',
-                                fontWeight: FontWeight.w500,
-                                fontSize: 14,
-                                color: Color(0xFFB88A00),
+                    if (currentPatient != null)
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF6E0),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.warning_amber_rounded,
+                                color: Color(0xFFF6B800), size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Pending dose · ${currentPatient.name}',
+                                style: const TextStyle(
+                                  fontFamily: 'Inter',
+                                  fontWeight: FontWeight.w500,
+                                  fontSize: 14,
+                                  color: Color(0xFFB88A00),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
                   ],
                 ),
                 Positioned(
@@ -292,21 +287,44 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ),
                     const SizedBox(height: 12),
                     Expanded(
-                      child: ListView.separated(
-                        itemCount: _patients.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (context, index) {
-                          final patient = _patients[index];
-                          return _buildPatientCard(
-                            name: patient['name'],
-                            medicine: patient['medicine'],
-                            nextDose: patient['nextDose'],
-                            status: patient['status'],
-                            statusColor: patient['statusColor'],
-                            statusTextColor: patient['statusTextColor'],
-                          );
-                        },
-                      ),
+                      child: _isLoading
+                          ? const Center(child: CircularProgressIndicator())
+                          : _patients.isEmpty
+                              ? const Center(
+                                  child: Text(
+                                    'No patients added yet. Add a patient to manage their medicines.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      fontFamily: 'Inter',
+                                      color: Color(0xFF6B7A8D),
+                                    ),
+                                  ),
+                                )
+                              : ListView.separated(
+                                  itemCount: _patients.length,
+                                  separatorBuilder: (_, __) => const SizedBox(height: 12),
+                                  itemBuilder: (context, index) {
+                                    final patient = _patients[index];
+                                    return Padding(
+                                      padding: const EdgeInsets.only(bottom: 8.0),
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) => PatientMedicationView(
+                                                patientId: patient.id,
+                                                patientName: patient.name,
+                                                patientAge: patient.age,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: _buildPatientCard(patient),
+                                      ),
+                                    );
+                                  },
+                                ),
                     ),
                     const SizedBox(height: 12),
                     SizedBox(
@@ -349,14 +367,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  Widget _buildPatientCard({
-    required String name,
-    required String medicine,
-    required String nextDose,
-    required String status,
-    required Color statusColor,
-    required Color statusTextColor,
-  }) {
+  Widget _buildPatientCard(Patient patient) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
@@ -374,68 +385,24 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                name,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w600,
-                  fontSize: 16,
-                  color: Color(0xFF1A3A5C),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontWeight: FontWeight.w600,
-                    fontSize: 12,
-                    color: statusTextColor,
-                  ),
-                ),
-              ),
-            ],
+          Text(
+            patient.name,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              fontWeight: FontWeight.w600,
+              fontSize: 18,
+              color: Color(0xFF1A3A5C),
+            ),
           ),
           const SizedBox(height: 4),
           Text(
-            medicine,
+            'Age: ${patient.age} • ${patient.relationship}',
             style: const TextStyle(
               fontFamily: 'Inter',
               fontWeight: FontWeight.normal,
               fontSize: 14,
               color: Color(0xFF6B7A8D),
             ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              const Text(
-                'Next dose: ',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.normal,
-                  fontSize: 13,
-                  color: Color(0xFF6B7A8D),
-                ),
-              ),
-              Text(
-                nextDose,
-                style: const TextStyle(
-                  fontFamily: 'Inter',
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: Color(0xFF1A3A5C),
-                ),
-              ),
-            ],
           ),
         ],
       ),

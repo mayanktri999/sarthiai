@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../auth/login.dart';
 import '../services/api_service.dart';
+import '../services/patient_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -12,15 +13,28 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   String _userName = 'User';
   String _userEmail = 'user@gmail.com';
-  String _userRole = 'Caregiver';
-  int _patientsCount = 3;
-  int _compliancePercentage = 87;
-  int _daysActive = 45;
+  int _patientsCount = 0;
+  final int _compliancePercentage = 87;
+  final int _daysActive = 45;
 
   @override
   void initState() {
     super.initState();
     _loadUserProfile();
+    _loadPatientsCount();
+  }
+
+  Future<void> _loadPatientsCount() async {
+    try {
+      final patients = await PatientService.getPatients();
+      if (mounted) {
+        setState(() {
+          _patientsCount = patients.length;
+        });
+      }
+    } catch (e) {
+      print("Error loading patients count: $e");
+    }
   }
 
   Future<void> _loadUserProfile() async {
@@ -52,6 +66,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onPressed: () async {
               Navigator.pop(context);
               await ApiService.logout();
+              if (!context.mounted) return;
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(builder: (context) => const LoginScreen()),
               );
@@ -94,7 +109,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.08),
+                      color: Colors.grey.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
@@ -157,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.grey.withOpacity(0.08),
+                      color: Colors.grey.withValues(alpha: 0.08),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),

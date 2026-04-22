@@ -12,19 +12,20 @@ class MicButton extends ConsumerStatefulWidget {
 
 class _MicButtonState extends ConsumerState<MicButton> {
   bool _isPressed = false;
-
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(voicebotProvider);
 
     return GestureDetector(
-      onLongPressStart: (_) {
-        setState(() => _isPressed = true);
-        ref.read(voicebotProvider.notifier).startRecording();
-      },
-      onLongPressEnd: (_) {
-        setState(() => _isPressed = false);
-        ref.read(voicebotProvider.notifier).stopRecording();
+      onTap: () {
+        if (state == VoicebotState.idle) {
+          ref.read(voicebotProvider.notifier).startRecording();
+        } else if (state == VoicebotState.recording) {
+          ref.read(voicebotProvider.notifier).stopRecording();
+        } else if (state == VoicebotState.speaking) {
+          // If speaking, tap should probably stop audio, but for now we just stop
+          ref.read(voicebotProvider.notifier).clearChat();
+        }
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
@@ -42,7 +43,7 @@ class _MicButtonState extends ConsumerState<MicButton> {
           ],
         ),
         child: Center(
-          child: _isPressed && state == VoicebotState.recording
+          child: state == VoicebotState.recording
               ? const WaveformAnimation()
               : Icon(
                   _getButtonIcon(state),

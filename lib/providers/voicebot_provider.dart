@@ -70,16 +70,22 @@ class VoicebotNotifier extends StateNotifier<VoicebotState> {
       // Add empty assistant message that will be filled with streaming content
       final assistantMessage = ChatMessage(
         role: MessageRole.assistant,
-        content: '',
+        content: 'Thinking...',
         timestamp: DateTime.now(),
       );
       messagesNotifier.addMessage(assistantMessage);
 
-      // Start streaming
+      // Track if it's the first chunk so we can replace "Thinking..."
+      bool isFirstChunk = true;
+
       _chatSubscription = _apiService.streamChat(userMessage, history).listen(
         (token) {
-          // Update the assistant message with new token
-          messagesNotifier.appendToken(token);
+          if (isFirstChunk) {
+            messagesNotifier.replaceLastMessage(token);
+            isFirstChunk = false;
+          } else {
+            messagesNotifier.appendToken(token);
+          }
         },
         onDone: () async {
           // Chat streaming complete, start TTS
@@ -147,6 +153,18 @@ class MessagesNotifier extends StateNotifier<List<ChatMessage>> {
     newList[newList.length - 1] = ChatMessage(
       role: last.role,
       content: last.content + token,
+      timestamp: last.timestamp,
+    );
+    state = newList;
+  }
+
+  void replaceLastMessage(String newContent) {
+    if (state.isEmpty) return;
+    final last = state.last;
+    final newList = List<ChatMessage>.from(state);
+    newList[newList.length - 1] = ChatMessage(
+      role: last.role,
+      content: newContent,
       timestamp: last.timestamp,
     );
     state = newList;

@@ -1,4 +1,5 @@
 **Table of Contents**
+
 Overview
 Problem Statement
 Core Features
@@ -54,6 +55,8 @@ Refresh-token management
 Token verification
 Persistent login state
 The Flutter client communicates with the backend through REST APIs and stores authentication information locally using SharedPreferences.
+
+
 🤖 **AI Voice Assistant**
 
 The application contains a dedicated voicebot experience.

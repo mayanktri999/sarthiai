@@ -1,4 +1,4 @@
-Table of Contents
+**Table of Contents**
 Overview
 Problem Statement
 Core Features
@@ -13,25 +13,25 @@ Authentication
 Voice AI Pipeline
 Data Flow
 
-Overview
+**Overview**
 
 SaarthiAI is a Flutter-based AI healthcare companion focused on providing users with an intuitive and conversational interface for accessing healthcare-related assistance.
 
 The application combines:
 
-🧠 AI-powered conversational interaction
-🎙️ Voice-based interaction
-🗣️ Speech-to-text
-🔊 Text-to-speech
-💬 Chat-style interfaces
-👤 User authentication
-🏥 Patient information and medication management
-🔐 Token-based authentication
-📱 Cross-platform Flutter UI
+** AI-powered conversational interaction
+ Voice-based interaction
+ Speech-to-text
+ Text-to-speech
+ Chat-style interfaces
+ User authentication
+ Patient information and medication management
+ Token-based authentication
+ Cross-platform Flutter UI**
 
 The project is designed with a modular architecture so that the mobile client can communicate with a backend API while keeping authentication, services, state management, models, screens, and reusable UI components separated.
 
-🎯 Problem Statement
+** Problem Statement**
 
 Healthcare applications often provide fragmented experiences where users need to navigate multiple screens, manually enter information, or understand complicated medical terminology.
 
@@ -41,8 +41,7 @@ The goal is to build a system that can eventually act as a digital healthcare co
 
 User → Conversational Interface → AI Services → Healthcare Data → Personalized Response
 
-✨ Core Features
-🔐 Authentication
+ **Authentication**
 
 SaarthiAI includes a complete authentication flow consisting of:
 
@@ -55,7 +54,7 @@ Refresh-token management
 Token verification
 Persistent login state
 The Flutter client communicates with the backend through REST APIs and stores authentication information locally using SharedPreferences.
-🤖 AI Voice Assistant
+🤖 **AI Voice Assistant**
 
 The application contains a dedicated voicebot experience.
 
@@ -71,7 +70,7 @@ Voicebot state management
 
 The main application registers the /voicebot route and launches the application through a splash screen.
 
-🎙️ Speech-to-Text
+🎙️** Speech-to-Text**
 
 Users can provide input through their voice.
 
@@ -83,15 +82,15 @@ for speech recognition.
 
 This allows the application to convert spoken input into text that can then be processed by the conversational layer.
 
-🔊 Text-to-Speech
+🔊** Text-to-Speech**
 
 SaarthiAI also supports voice output using:
 
 flutter_tts
 
 This enables the assistant to respond through synthesized speech rather than relying exclusively on text.
-
-💬 Conversational UI
+**
+💬 Conversational UI**
 
 The application contains reusable chat components including:
 
@@ -101,7 +100,7 @@ Waveform animations
 
 These components are separated into the widgets layer to keep the UI modular and reusable.
 
-🏥 Patient & Medication Management
+** Patient & Medication Management**
 
 The application currently contains screens and models related to:
 
@@ -113,7 +112,7 @@ Patient medication viewing
 Alerts
 User profile
 These components provide the foundation for healthcare-related data management within the application.
-🔄 Application Flow
+🔄 **Application Flow**
 
 The high-level user journey is:
 
@@ -150,7 +149,7 @@ The high-level user journey is:
                                       ┌──────┴──────┐
                                       ▼             ▼
                                 Speech-to-Text  Text-to-Speech
-🛠️ Tech Stack
+** Tech Stack**
 Frontend
 Technology	Purpose
 Flutter	Cross-platform application development
@@ -186,21 +185,21 @@ The root application is wrapped inside:
 ProviderScope
 
 which provides Riverpod state management throughout the application.
-
-🎙️ Voice AI Pipeline
+**
+ Voice AI Pipeline**
 
 The voice interaction architecture is designed around three primary stages:
 
 flowchart LR
 
-    A["🎙️ User Speech"]
-    B["🧠 Speech-to-Text"]
-    C["💬 Text Input"]
-    D["☁️ Voicebot API"]
-    E["🤖 AI Processing"]
-    F["📝 AI Response"]
-    G["🔊 Text-to-Speech"]
-    H["🎧 Audio Output"]
+    A[" User Speech"]
+    B[" Speech-to-Text"]
+    C[" Text Input"]
+    D[" Voicebot API"]
+    E[" AI Processing"]
+    F[" AI Response"]
+    G[" Text-to-Speech"]
+    H[" Audio Output"]
 
     A --> B
     B --> C
@@ -212,7 +211,7 @@ flowchart LR
 
 This separates voice recognition, API communication, AI processing, and audio output into distinct responsibilities.
 
-Data Flow
+**Data Flow**
 
 A typical authenticated API request follows:
 
@@ -250,7 +249,7 @@ Flutter UI
 
 This approach keeps business logic away from individual widgets and makes the application easier to maintain.
 
-🌐 Backend Integration
+** Backend Integration**
 
 The Flutter client currently communicates with a REST backend.
 

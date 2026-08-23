@@ -33,7 +33,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
         });
       }
     } catch (e) {
-      print("Error loading patients count: $e");
+      if (mounted) {
+        setState(() {
+          _patientsCount = 0;
+        });
+      }
     }
   }
 

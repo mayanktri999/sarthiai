@@ -4,6 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../providers/voicebot_provider.dart';
 import '../widgets/chat_bubble.dart';
 import '../widgets/mic_button.dart';
+import '../widgets/waveform_animation.dart';
 
 class VoicebotScreen extends ConsumerStatefulWidget {
   const VoicebotScreen({super.key});
